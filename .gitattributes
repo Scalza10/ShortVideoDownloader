@@ -2,3 +2,5 @@
 # proxy/ is copied to the VM by hand (scp) and never deployed; keep Linux line endings.
 /proxy export-ignore
 /proxy/** text eol=lf
+# git archive (deploy.ps1) writes the commit into it, for the failure log.
+/reels_api/COMMIT export-subst

@@ -177,3 +177,17 @@ def test_normalize_url_gives_shorts_and_reddit_one_spelling(url, expected):
 )
 def test_normalize_url_leaves_facebook_and_other_youtube_links(url):
     assert normalize_url(url) == url
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://www.instagram.com/reel/DgyaaHMMgtf/?igsh=abc",
+        "https://www.instagram.com/reel/DgyaaHMMgtf/?hvrq=ZWJnam5vc2F2ZWw=",  # each share's own tracking
+        "https://instagram.com/reel/DgyaaHMMgtf/?utm_source=ig_web_copy_link",
+        "HTTPS://WWW.INSTAGRAM.COM/reel/DgyaaHMMgtf/#x",
+        "https://www.instagram.com/reel/DgyaaHMMgtf/",
+    ],
+)
+def test_normalize_url_gives_instagram_one_spelling(url):
+    assert normalize_url(url) == "https://www.instagram.com/reel/DgyaaHMMgtf/"

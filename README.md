@@ -245,7 +245,7 @@ curl -H "X-API-Key: $API_KEY" -o video.mp4 http://localhost:8000/files/k7f3q9x2.
 |---|---|
 | `GET /health` | `status`, `ytdlp_version`, and whether `ffmpeg` is on the path. No key needed. With the key or the login cookie it adds `recent`: `{"hours", "done", "failed"}`, the jobs that finished in the last `RETENTION_HOURS`, with the failures counted per code. Failures aren't saved, so they count from the last restart. `status` stays `ok` whatever they are. |
 | `POST /jobs` | `202 {"id", "status", "ids"}`. `ids` has one job per video: several for an X post with several videos, otherwise just `id`. For a new X link it asks X how many videos there are first, which can take up to about 20 seconds. A link that matches jobs that haven't failed returns those jobs. `400 unsupported_url` for anything but Instagram, TikTok, X, YouTube Shorts, Reddit or Facebook, `429 too_many_jobs` when the queue has no room for all of them. |
-| `GET /failures` | `{"failures": [...]}`: the failed downloads, newest first, at most `limit` (default 50, 1 to 500). Each has `at`, `id`, `url`, `item`, `source`, `error`, `message`, `detail` (yt-dlp's own error text, or why it timed out, or `null`), `seconds` (from paste to failure), `ytdlp_version` and `cookies` (whether `COOKIES_FILE` was set). Kept in `STORAGE_DIR/failures.jsonl`, the last 500, across restarts and deploys. |
+| `GET /failures` | `{"failures": [...]}`: the failed downloads, newest first, at most `limit` (default 50, 1 to 500). Each has `at`, `id`, `url`, `item`, `source`, `error`, `message`, `detail` (yt-dlp's own error text, or why it timed out, or `null`), `seconds` (from paste to failure), `ytdlp_version`, `cookies` (whether `COOKIES_FILE` was set), `site_cookies` (whether that file has cookies for the link's site; `null` without a file), `items` (how many videos the post was counted as having; `item` is which one) and `commit` (the deployed git commit, `null` outside a deploy). For `too_long`, `detail` is the video's own length; for a share link, it also names where the link led. Kept in `STORAGE_DIR/failures.jsonl`, the last 500, across restarts and deploys. |
 | `GET /jobs` | `{"jobs": [...]}`: finished reels, newest first, without NSFW reels still waiting for a yes (`held`). |
 | `GET /jobs/{id}` | The job. When done it adds `file_url`, `thumbnail_url`, `title`, `caption`, `source`, `duration_seconds`, `size_bytes`, `width`, `height`, `whatsapp_ok`, `finished_at`, `expires_at`, `share_key`, `nsfw`, `held` (an NSFW reel kept off the pile until `PUT /jobs/{id}/ok`), `favorite` and `starred_at`. When failed it adds `error` and `message`. |
 | `GET /files/{id}.mp4` | The video, as a download named after the title. |
@@ -323,8 +323,8 @@ To see why one link failed, open the board's **failed** tab, or:
 curl -H "X-API-Key: $API_KEY" "https://<site>/failures?limit=10"
 ```
 
-`detail` is yt-dlp's own message; `ytdlp_version` and `cookies` say what
-the server was running with at the time.
+`detail` is yt-dlp's own message; `ytdlp_version`, `commit`, `cookies`
+and `site_cookies` say what the server was running with at the time.
 
 ## Development
 

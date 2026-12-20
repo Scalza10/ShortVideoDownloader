@@ -565,6 +565,7 @@ async def test_submit_x_makes_one_job_per_video(tmp_path):
     manager = JobManager(settings, pipeline, JobStore())
     jobs = await manager.submit(X_URL)
     assert [job.item for job in jobs] == [1, 2, 3]
+    assert {job.items for job in jobs} == {3}  # for the failure log: "video 2 of 3"
     assert {job.url for job in jobs} == {X_URL}
     assert {job.source for job in jobs} == {Source.X}
     assert len({job.id for job in jobs}) == 3

@@ -155,7 +155,7 @@ class JobManager:
             return existing
         if self.queue.maxsize > 0 and self.queue.maxsize - self.queue.qsize() < count:
             raise JobError(ErrorCode.TOO_MANY_JOBS)
-        jobs = [Job(id=new_job_id(), url=url, source=source, item=i) for i in range(1, count + 1)]
+        jobs = [Job(id=new_job_id(), url=url, source=source, item=i, items=count) for i in range(1, count + 1)]
         for job in jobs:
             await self.store.add(job)
             self.queue.put_nowait(job)
@@ -225,7 +225,15 @@ class JobManager:
 
     async def _log_failure(self, job: Job) -> None:
         """Append the failure to failures.jsonl. A failed write is logged: the job's outcome stands."""
-        record = failure_log.entry(job, ytdlp_version(), cookies=self.settings.cookies_file is not None)
+        cookies_file = self.settings.cookies_file
+        site_cookies = await asyncio.to_thread(failure_log.has_site_cookies, cookies_file, job.source)
+        record = failure_log.entry(
+            job,
+            ytdlp_version(),
+            cookies=cookies_file is not None,
+            site_cookies=site_cookies,
+            commit=failure_log.app_commit(),
+        )
         log.info("job %s failed: %s %s", job.id, record["error"], record["detail"] or record["message"])
         async with self._failure_lock:
             try:
