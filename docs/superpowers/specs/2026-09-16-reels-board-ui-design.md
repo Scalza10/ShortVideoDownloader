@@ -1,7 +1,7 @@
 # Reels Board UI — Design
 
 Date: 2026-09-16
-Status: approved design, pre-implementation
+Status: approved design, implemented
 Builds on: `2026-09-16-mobile-web-page-design.md` (the "web spec") and
 `2026-09-16-reels-download-api-design.md` (the "API spec")
 Visual reference: `design_handoff_reels_dump/README.md` and

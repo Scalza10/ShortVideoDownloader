@@ -29,6 +29,14 @@ export async function listJobs() {
   return body.jobs || [];
 }
 
+// Why links couldn't be grabbed, newest first (failure log spec 4).
+export async function listFailures(limit = 100) {
+  const response = await api(`/failures?limit=${limit}`);
+  if (!response.ok) throw new Error(`GET /failures failed: ${response.status}`);
+  const body = await response.json();
+  return body.failures || [];
+}
+
 // The job, or null when the server does not know the id.
 export async function getJob(id) {
   const response = await api(`/jobs/${encodeURIComponent(id)}`);

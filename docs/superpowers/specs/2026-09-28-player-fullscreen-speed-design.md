@@ -1,7 +1,7 @@
 # Tap to Pause, Fullscreen and Speed in the Player — Design
 
 Date: 2026-09-28
-Status: approved design, pre-implementation
+Status: approved design, implemented
 Builds on: `2026-09-16-reels-board-ui-design.md` (the "board spec", whose
 section 7.2 this changes) and `2026-09-17-invite-and-share-links-design.md`
 (the "links spec", for the view-only page)

@@ -154,7 +154,7 @@ def _follow_redirects(url: str, opts: dict) -> str:
             return response.url
     except YoutubeDLError as exc:
         log.info("following %s failed: %s", url, exc)
-        raise JobError(map_ytdlp_error(str(exc))) from exc
+        raise JobError(map_ytdlp_error(str(exc)), detail=f"following {url}: {exc}") from exc
 
 
 def _resolve_share_link(url: str, opts: dict) -> str:
@@ -172,9 +172,10 @@ def _resolve_share_link(url: str, opts: dict) -> str:
     if _source(final) == source and _has_extractor(final, names):
         return final
     log.info("share link %s led to %s", url, final)
+    detail = f"share link {url} led to {final}"
     if _source(final) == source and "login" in urlparse(final).path.lower():
-        raise JobError(ErrorCode.LOGIN_REQUIRED)
-    raise JobError(ErrorCode.NO_VIDEO)
+        raise JobError(ErrorCode.LOGIN_REQUIRED, detail=detail)
+    raise JobError(ErrorCode.NO_VIDEO, detail=detail)
 
 
 def _length_filter(max_duration: float):
@@ -245,10 +246,10 @@ def download(
             info = ydl.extract_info(url, download=True)
     except DownloadError as exc:
         log.info("yt-dlp failed for %s: %s", url, exc)
-        raise JobError(map_ytdlp_error(str(exc))) from exc
+        raise JobError(map_ytdlp_error(str(exc)), detail=str(exc)) from exc
 
     if info is None:
-        raise JobError(ErrorCode.PLATFORM_BLOCKED)
+        raise JobError(ErrorCode.PLATFORM_BLOCKED, detail="yt-dlp returned no info")
     if "entries" in info:  # Instagram carousel or similar: take the first entry
         entries = [e for e in info["entries"] if e]
         info = entries[0] if entries else info

@@ -603,3 +603,60 @@ def test_cookie_can_star_and_delete(app_factory):
         client.cookies.set(SESSION_COOKIE, session_cookie_value(app.state.settings))
         assert client.put(f"/jobs/{reel['id']}/favorite").status_code == 200
         assert client.delete(f"/jobs/{reel['id']}").status_code == 204
+
+
+def _wait_for_failures(client, n, timeout=5.0):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        failures = client.get("/failures", headers=HEADERS).json()["failures"]
+        if len(failures) >= n:
+            return failures
+        time.sleep(0.02)
+    raise AssertionError("failures were not logged")
+
+
+def test_failures_lists_failed_downloads_newest_first(app_factory):
+    with TestClient(app_factory("job_error")) as client:
+        for url in ("https://vm.tiktok.com/a/", "https://vm.tiktok.com/b/"):
+            job_id = client.post("/jobs", json={"url": url}, headers=HEADERS).json()["id"]
+            poll_until_finished(client, job_id)
+        failures = _wait_for_failures(client, 2)
+        assert [f["url"] for f in failures] == ["https://vm.tiktok.com/b/", "https://vm.tiktok.com/a/"]
+        assert failures[0]["error"] == "login_required"
+        assert failures[0]["source"] == "tiktok"
+        assert "ytdlp_version" in failures[0]
+        limited = client.get("/failures", params={"limit": 1}, headers=HEADERS).json()["failures"]
+        assert [f["url"] for f in limited] == ["https://vm.tiktok.com/b/"]
+        # The job JSON stays as it was: the detail is only in the failure log.
+        assert "error_detail" not in client.get(f"/jobs/{job_id}", headers=HEADERS).json()
+
+
+def test_failures_is_empty_before_anything_fails(app_factory):
+    with TestClient(app_factory()) as client:
+        assert client.get("/failures", headers=HEADERS).json() == {"failures": []}
+
+
+@pytest.mark.parametrize("limit", [0, 501, "x"])
+def test_failures_rejects_a_bad_limit(app_factory, limit):
+    with TestClient(app_factory()) as client:
+        assert client.get("/failures", params={"limit": limit}, headers=HEADERS).status_code == 422
+
+
+@pytest.mark.parametrize("headers", [{}, {"X-API-Key": "wrong"}])
+def test_failures_needs_access(app_factory, headers):
+    with TestClient(app_factory()) as client:
+        assert client.get("/failures", headers=headers).status_code == 401
+
+
+def test_failures_is_closed_to_a_share_key(app_factory):
+    with TestClient(app_factory()) as client:
+        job_id = client.post("/jobs", json={"url": "https://vm.tiktok.com/x/"}, headers=HEADERS).json()["id"]
+        reel = poll_until_finished(client, job_id)
+        assert client.get("/failures", params={"k": reel["share_key"], "reel": job_id}).status_code == 401
+
+
+def test_failures_opens_to_the_login_cookie(app_factory):
+    app = app_factory(web_passcode="letmein")
+    with TestClient(app) as client:
+        client.cookies.set(SESSION_COOKIE, session_cookie_value(app.state.settings))
+        assert client.get("/failures").json() == {"failures": []}

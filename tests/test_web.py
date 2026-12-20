@@ -12,7 +12,7 @@ from tests.test_routes import HEADERS, FakePipeline, _done_reel
 
 PASSCODE = "letmein"
 INVITE = "invite-token-0123456789"
-APP_MODULES = ["app.js", "api.js", "format.js", "icons.js", "board.js", "paste.js", "toast.js", "player.js", "watch.js", "cookie.js", "search.js", "nsfw.js"]
+APP_MODULES = ["app.js", "api.js", "format.js", "icons.js", "board.js", "paste.js", "toast.js", "player.js", "watch.js", "cookie.js", "search.js", "nsfw.js", "failures.js"]
 FONT_FILES = ["bricolage-grotesque-latin.woff2", "bricolage-grotesque-latin-ext.woff2"]
 GOOGLE_FONT_HOSTS = ("fonts.googleapis.com", "fonts.gstatic.com")
 NOTICE_LINES = (
@@ -670,6 +670,15 @@ def test_board_has_pile_and_favorites_tabs(web_app):
         assert f'id="{element_id}"' in page, element_id
     assert "no favorites yet" in page
     assert "tap ★ on a reel to keep it after it leaves the pile." in page
+
+
+def test_board_has_the_failed_tab(web_app):
+    with https_client(web_app()) as client:
+        client.post("/web/login", json={"passcode": PASSCODE})
+        page = client.get("/").text
+    for element_id in ("tab-failed", "failures", "failures-head", "failures-list", "failures-copy", "empty-failures"):
+        assert f'id="{element_id}"' in page, element_id
+    assert "nothing failed" in page
 
 
 def test_board_player_has_delete(web_app):

@@ -1,7 +1,7 @@
 # Mobile Web Page — Design
 
 Date: 2026-09-16
-Status: approved design, pre-implementation
+Status: approved design, implemented
 Builds on: `2026-09-16-reels-download-api-design.md` (the "API spec")
 
 ## 1. Purpose

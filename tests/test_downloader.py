@@ -115,6 +115,14 @@ def test_download_maps_errors(tmp_path, fake_ydl):
     assert exc.value.code == ErrorCode.PRIVATE_OR_REMOVED
 
 
+def test_download_error_keeps_ytdlps_text_as_detail(tmp_path, fake_ydl):
+    fake_ydl.raise_message = "ERROR: [TikTok] 123: This video is private"
+    with pytest.raises(JobError) as exc:
+        downloader.download("https://vm.tiktok.com/x/", tmp_path)
+    assert "This video is private" in exc.value.detail
+    assert "This video is private" not in exc.value.message  # the page keeps the friendly text
+
+
 def test_download_no_file_is_platform_blocked(tmp_path, monkeypatch):
     class NoFileYDL(FakeYDL):
         def extract_info(self, url, download=True):
@@ -339,6 +347,7 @@ def test_share_links_that_lead_nowhere_useful_fail(tmp_path, fake_ydl, monkeypat
     with pytest.raises(JobError) as exc:
         downloader.download("https://fb.watch/abcDEF123/", tmp_path)
     assert exc.value.code == code
+    assert exc.value.detail == f"share link https://fb.watch/abcDEF123/ led to {final}"
     assert fake_ydl.last_call == {}
 
 
@@ -364,6 +373,7 @@ def test_following_a_share_link_maps_its_errors(tmp_path, monkeypatch, message, 
     with pytest.raises(JobError) as exc:
         downloader.download("https://redd.it/1abcde", tmp_path)
     assert exc.value.code == code
+    assert message in exc.value.detail
 
 
 def test_following_a_share_link_returns_the_final_url(monkeypatch):

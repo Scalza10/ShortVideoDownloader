@@ -58,11 +58,16 @@ ERROR_MESSAGES: dict[ErrorCode, str] = {
 
 
 class JobError(Exception):
-    """Any failure that should be reported to the client with an ErrorCode."""
+    """Any failure that should be reported to the client with an ErrorCode.
 
-    def __init__(self, code: ErrorCode, message: str | None = None):
+    detail is the technical reason (yt-dlp's own error text, say) for the failure log; it is
+    never shown on the page or in the job JSON (failure log spec 2).
+    """
+
+    def __init__(self, code: ErrorCode, message: str | None = None, detail: str | None = None):
         self.code = code
         self.message = message or ERROR_MESSAGES[code]
+        self.detail = detail
         super().__init__(self.message)
 
 
@@ -126,6 +131,7 @@ class Job:
     result: JobResult | None = None
     error: ErrorCode | None = None
     message: str | None = None
+    error_detail: str | None = None  # why it failed, for the failure log only (failure log spec 2)
     share_key: str = field(default_factory=new_share_key)
     item: int = 1  # which of the post's videos, 1-based (yt-dlp's playlist_items)
     favorite: bool = False  # starred: kept past expires_at until un-starred (favorites spec 3)

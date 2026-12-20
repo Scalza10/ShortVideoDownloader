@@ -1,7 +1,7 @@
 # Search and Filter on the Board — Design
 
 Date: 2026-09-26
-Status: approved design, pre-implementation
+Status: approved design, implemented
 Builds on: `2026-09-16-reels-board-ui-design.md` (the "board spec") and
 `2026-09-24-favorites-and-delete-design.md` (the "favorites spec", whose
 section 12 named this as the next change)

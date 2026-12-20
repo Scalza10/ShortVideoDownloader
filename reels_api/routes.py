@@ -1,7 +1,7 @@
 import re
 from datetime import timedelta
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse
 
 from reels_api import media
@@ -49,6 +49,12 @@ async def list_jobs(request: Request) -> dict:
     base = request.app.state.settings.public_base_url
     # A held reel is only on its uploader's screen, waiting for a yes (NSFW ask spec 3).
     return {"jobs": [job_to_dict(job, base) for job in jobs if not job.held]}
+
+
+@protected.get("/failures")
+async def list_failures(request: Request, limit: int = Query(50, ge=1, le=500)) -> dict:
+    """Why downloads failed, newest first, kept across restarts in failures.jsonl (failure log spec 4)."""
+    return {"failures": await request.app.state.manager.failures(limit)}
 
 
 @protected.get("/jobs/{job_id}")

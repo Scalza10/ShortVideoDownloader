@@ -1120,3 +1120,128 @@ async def test_a_deleted_reels_link_downloads_again(tmp_path):
         assert (await wait_finished(store, again.id)).status == JobStatus.DONE
     finally:
         await manager.stop()
+
+
+async def wait_failures(manager: JobManager, n: int = 1, timeout=5.0) -> list[dict]:
+    """The failure log once it has n records (it is written just after the job is marked failed)."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        records = await manager.failures(limit=500)
+        if len(records) >= n:
+            return records
+        await asyncio.sleep(0.02)
+    raise AssertionError("failure was not logged")
+
+
+class DetailPipeline(FakePipeline):
+    def _run(self, job, set_status):
+        set_status(JobStatus.DOWNLOADING)
+        raise JobError(ErrorCode.LOGIN_REQUIRED, detail="ERROR: [twitter] 1: NsfwLoggedOut")
+
+
+@pytest.mark.anyio
+async def test_a_failure_is_logged_with_its_detail(tmp_path):
+    settings = make_settings(tmp_path)
+    store = JobStore()
+    manager = JobManager(settings, DetailPipeline(settings), store)
+    await manager.start()
+    try:
+        [job] = await manager.submit("https://x.com/u/status/1")
+        done = await wait_finished(store, job.id)
+        [record] = await wait_failures(manager)
+    finally:
+        await manager.stop()
+    assert done.error_detail == "ERROR: [twitter] 1: NsfwLoggedOut"
+    assert record["id"] == job.id
+    assert record["url"] == "https://x.com/u/status/1"
+    assert record["source"] == "x"
+    assert record["error"] == "login_required"
+    assert record["detail"] == "ERROR: [twitter] 1: NsfwLoggedOut"
+    assert record["cookies"] is False
+    assert (settings.storage_dir / "failures.jsonl").is_file()
+
+
+@pytest.mark.anyio
+async def test_the_failure_log_survives_a_restart(tmp_path):
+    settings = make_settings(tmp_path)
+    manager = JobManager(settings, DetailPipeline(settings), JobStore())
+    await manager.start()
+    try:
+        await manager.submit("https://x.com/u/status/1")
+        await wait_failures(manager)
+    finally:
+        await manager.stop()
+    again = JobManager(settings, FakePipeline(settings), JobStore())
+    await again.start()
+    try:
+        assert len(await again.failures(limit=10)) == 1  # the startup cleanup leaves the file alone
+    finally:
+        await again.stop()
+
+
+@pytest.mark.anyio
+async def test_a_crash_is_logged_with_its_type(tmp_path):
+    settings = make_settings(tmp_path)
+    manager = JobManager(settings, FakePipeline(settings, behaviour="crash"), JobStore())
+    await manager.start()
+    try:
+        await manager.submit("https://vm.tiktok.com/x/")
+        [record] = await wait_failures(manager)
+    finally:
+        await manager.stop()
+    assert record["error"] == "processing_failed"
+    assert record["detail"] == "RuntimeError: boom"
+
+
+@pytest.mark.anyio
+async def test_a_timeout_is_logged_with_where_it_was_stuck(tmp_path, monkeypatch):
+    monkeypatch.setattr(jobs_module, "TIMEOUT_GRACE_SECONDS", 0)
+    settings = make_settings(tmp_path, job_timeout_seconds=1)
+    pipeline = FakePipeline(settings, delay=2.0)
+    manager = JobManager(settings, pipeline, JobStore())
+    await manager.start()
+    try:
+        await manager.submit("https://vm.tiktok.com/x/")
+        [record] = await wait_failures(manager, timeout=4)
+        await asyncio.to_thread(pipeline.finished.wait, 5)
+    finally:
+        await manager.stop()
+    assert record["error"] == "timeout"
+    assert record["detail"] == "no result after 1s, last status downloading"
+
+
+@pytest.mark.anyio
+async def test_a_done_job_logs_no_failure(tmp_path):
+    settings = make_settings(tmp_path)
+    store = JobStore()
+    manager = JobManager(settings, FakePipeline(settings), store)
+    await manager.start()
+    try:
+        [job] = await manager.submit("https://vm.tiktok.com/x/")
+        await wait_finished(store, job.id)
+        await manager.save()
+        assert await manager.failures(limit=10) == []
+    finally:
+        await manager.stop()
+    assert not (settings.storage_dir / "failures.jsonl").exists()
+
+
+@pytest.mark.anyio
+async def test_a_failure_log_that_cannot_be_written_changes_nothing(tmp_path, monkeypatch):
+    def broken(*args, **kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(jobs_module.failure_log, "append", broken)
+    settings = make_settings(tmp_path)
+    store = JobStore()
+    manager = JobManager(settings, DetailPipeline(settings), store)
+    await manager.start()
+    try:
+        [job] = await manager.submit("https://x.com/u/status/1")
+        done = await wait_finished(store, job.id)
+        await asyncio.sleep(0.1)
+        assert done.status == JobStatus.FAILED
+        assert done.error == ErrorCode.LOGIN_REQUIRED
+        assert manager._tasks[0].done() is False  # the worker lives on
+    finally:
+        await manager.stop()

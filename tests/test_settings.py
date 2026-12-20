@@ -15,7 +15,7 @@ def test_defaults_applied(monkeypatch):
     assert s.retention_hours == 12
     assert s.workers == 2
     assert s.max_queue == 20
-    assert s.job_timeout_seconds == 180
+    assert s.job_timeout_seconds == 900
     assert s.max_videos == 100
     assert s.cookies_file is None
     assert s.public_base_url is None
@@ -72,7 +72,7 @@ def test_max_favorites_default_and_minimum(monkeypatch):
 
 def test_max_duration_default_and_minimum(monkeypatch):
     monkeypatch.setenv("API_KEY", "abc")
-    assert Settings(_env_file=None).max_duration_seconds == 180
+    assert Settings(_env_file=None).max_duration_seconds == 600
     monkeypatch.setenv("MAX_DURATION_SECONDS", "0")
     with pytest.raises(ValidationError):
         Settings(_env_file=None)

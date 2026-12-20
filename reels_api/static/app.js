@@ -1,6 +1,7 @@
 import { Unauthorized, deleteJob, getJob, listJobs, logout, releaseJob, setFavorite } from "./api.js";
 import { createBoard } from "./board.js";
 import { createCookieAsk } from "./cookie.js";
+import { createFailures } from "./failures.js";
 import { isIOS } from "./format.js";
 import { hydrateIcons } from "./icons.js";
 import { createNsfwAsk } from "./nsfw.js";
@@ -23,10 +24,20 @@ const board = createBoard({
   emptyFavorites: $("empty-favorites"),
   emptySearch: $("empty-search"),
   count: $("count-n"),
-  tabs: { pile: $("tab-pile"), favorites: $("tab-favorites") },
+  tabs: { pile: $("tab-pile"), favorites: $("tab-favorites"), failed: $("tab-failed") },
   favoritesCount: $("favorites-n"),
   // The player gets the open tab's reels, so swiping stays in that tab (favorites spec 6).
   onOpen: (id, tile) => player.open(board.getShown(), id, { from: tile }),
+  onTab: (name) => (name === "failed" ? failures.show() : failures.hide()),
+});
+
+// The failed tab: why links couldn't be grabbed (failure log spec 5).
+const failures = createFailures({
+  section: $("failures"),
+  head: $("failures-head"),
+  list: $("failures-list"),
+  empty: $("empty-failures"),
+  copyButton: $("failures-copy"),
 });
 
 // Search filters the board; the player gets the filtered list through board.getShown() (search spec 5.3).
@@ -208,6 +219,7 @@ async function loadJobs() {
 }
 
 async function refresh() {
+  failures.refresh(); // only while its tab is open
   const jobs = await loadJobs();
   if (!jobs) return; // keep whatever is on screen
   board.setReels(jobs);
