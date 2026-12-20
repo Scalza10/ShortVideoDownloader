@@ -38,6 +38,7 @@
     <nav class="tabs" role="tablist" aria-label="reels">
       <button id="tab-pile" class="tab" type="button" role="tab" aria-selected="true">pile</button>
       <button id="tab-favorites" class="tab" type="button" role="tab" aria-selected="false"><span data-icon="starFilled"></span>favorites<span id="favorites-n" class="tab-count"></span></button>
+      <button id="tab-failed" class="tab" type="button" role="tab" aria-selected="false"><span data-icon="circleAlert"></span>failed</button>
     </nav>
     <button id="search-toggle" class="search-toggle" type="button" aria-expanded="false" aria-controls="search" aria-label="search"></button>
     <div id="search" class="search" role="search">
@@ -70,6 +71,17 @@
     <p class="empty-title">nothing matches</p>
     <button id="search-clear" class="btn" type="button">clear search</button>
   </div>
+  <section id="failures" class="failures" aria-label="failed downloads" hidden>
+    <div id="failures-head" class="failures-head" hidden>
+      <p class="failures-intro">links that couldn't be grabbed, newest first.</p>
+      <button id="failures-copy" class="failures-copy" type="button"><span data-icon="clipboard"></span>copy for debugging</button>
+    </div>
+    <ul id="failures-list" class="failures-list"></ul>
+    <div id="empty-failures" class="empty-failures" hidden>
+      <p class="empty-title">nothing failed</p>
+      <p class="empty-body">links that couldn't be grabbed show up here.</p>
+    </div>
+  </section>
   <footer class="board-foot">
     <span>one cookie keeps you logged in</span>
     <span aria-hidden="true">·</span>

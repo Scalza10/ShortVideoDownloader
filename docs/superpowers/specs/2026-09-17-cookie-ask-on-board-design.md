@@ -1,7 +1,7 @@
 # Cookie Pop-up on the Board — Design
 
 Date: 2026-09-17
-Status: approved design, pre-implementation
+Status: approved design, implemented
 Builds on: `2026-09-17-cookie-consent-design.md` (the "cookie spec"),
 `2026-09-17-invite-and-share-links-design.md` (the "links spec") and
 `2026-09-16-mobile-web-page-design.md` (the "web spec")

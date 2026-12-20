@@ -107,7 +107,7 @@ unaffected either way.
 - **Paste** a TikTok, Instagram, X, YouTube Shorts, Reddit or Facebook link
   (or the whole share text) into the field. The reel shows up for everyone.
   Pasting a link that is already in the pile resolves to the existing reel.
-  Videos longer than `MAX_DURATION_SECONDS` (3 minutes) are refused as too
+  Videos longer than `MAX_DURATION_SECONDS` (10 minutes) are refused as too
   long.
 - **YouTube** is Shorts only (`youtube.com/shorts/…`); other YouTube links
   are refused. **Reddit** needs reddit.com cookies (below), and the apps'
@@ -162,6 +162,11 @@ unaffected either way.
   they are. ✕ closes it and shows everything again, pasting a link clears
   it, and a reload starts without it. Instagram and X account names are
   found through the title; TikTok's aren't.
+- **Failed**: the third tab lists the links that couldn't be grabbed,
+  newest first: when, the source, the error, the link, and under "what
+  went wrong" yt-dlp's own error text. "copy for debugging" copies them
+  all as JSON. The list keeps the last 500 failures, across restarts and
+  deploys, and everyone logged in sees the same one.
 
 On Android, **Add to Home screen** installs the page and it then appears
 in TikTok's share menu. On iPhone, use the shortcut below, or paste the link.
@@ -240,6 +245,7 @@ curl -H "X-API-Key: $API_KEY" -o video.mp4 http://localhost:8000/files/k7f3q9x2.
 |---|---|
 | `GET /health` | `status`, `ytdlp_version`, and whether `ffmpeg` is on the path. No key needed. With the key or the login cookie it adds `recent`: `{"hours", "done", "failed"}`, the jobs that finished in the last `RETENTION_HOURS`, with the failures counted per code. Failures aren't saved, so they count from the last restart. `status` stays `ok` whatever they are. |
 | `POST /jobs` | `202 {"id", "status", "ids"}`. `ids` has one job per video: several for an X post with several videos, otherwise just `id`. For a new X link it asks X how many videos there are first, which can take up to about 20 seconds. A link that matches jobs that haven't failed returns those jobs. `400 unsupported_url` for anything but Instagram, TikTok, X, YouTube Shorts, Reddit or Facebook, `429 too_many_jobs` when the queue has no room for all of them. |
+| `GET /failures` | `{"failures": [...]}`: the failed downloads, newest first, at most `limit` (default 50, 1 to 500). Each has `at`, `id`, `url`, `item`, `source`, `error`, `message`, `detail` (yt-dlp's own error text, or why it timed out, or `null`), `seconds` (from paste to failure), `ytdlp_version` and `cookies` (whether `COOKIES_FILE` was set). Kept in `STORAGE_DIR/failures.jsonl`, the last 500, across restarts and deploys. |
 | `GET /jobs` | `{"jobs": [...]}`: finished reels, newest first, without NSFW reels still waiting for a yes (`held`). |
 | `GET /jobs/{id}` | The job. When done it adds `file_url`, `thumbnail_url`, `title`, `caption`, `source`, `duration_seconds`, `size_bytes`, `width`, `height`, `whatsapp_ok`, `finished_at`, `expires_at`, `share_key`, `nsfw`, `held` (an NSFW reel kept off the pile until `PUT /jobs/{id}/ok`), `favorite` and `starred_at`. When failed it adds `error` and `message`. |
 | `GET /files/{id}.mp4` | The video, as a download named after the title. |
@@ -276,8 +282,8 @@ All values are environment variables, read from `.env`. See `.env.example`.
 | `MAX_FAVORITES` | `200` | Most starred reels. They stay past `RETENTION_HOURS` and don't count toward `MAX_VIDEOS`. |
 | `WORKERS` | `2` | Concurrent downloads. Use `1` on a 1 GiB VM. |
 | `MAX_QUEUE` | `20` | Jobs waiting before `POST /jobs` answers 429. |
-| `JOB_TIMEOUT_SECONDS` | `180` | Download plus conversion budget per job. |
-| `MAX_DURATION_SECONDS` | `180` | Longest video accepted; longer ones fail with `too_long` before downloading. |
+| `JOB_TIMEOUT_SECONDS` | `900` | Download plus conversion budget per job. Keep it well above `MAX_DURATION_SECONDS`. |
+| `MAX_DURATION_SECONDS` | `600` | Longest video accepted; longer ones fail with `too_long` before downloading. |
 | `COOKIES_FILE` | empty | Netscape cookies file for Instagram, X, Reddit and YouTube (below). |
 | `IOS_SHORTCUT_URL` | empty | iCloud link to the iPhone share shortcut, shown in the board's footer on iOS. |
 | `PUBLIC_BASE_URL` | empty | Makes `file_url` and `thumbnail_url` absolute. |
@@ -310,6 +316,15 @@ logged in to the board. `recent.failed` counts the failed downloads of the
 last `RETENTION_HOURS` per code: a run of `platform_blocked` usually means
 yt-dlp is out of date, and a run of `login_required` that the Instagram or
 X cookies have expired.
+
+To see why one link failed, open the board's **failed** tab, or:
+
+```bash
+curl -H "X-API-Key: $API_KEY" "https://<site>/failures?limit=10"
+```
+
+`detail` is yt-dlp's own message; `ytdlp_version` and `cookies` say what
+the server was running with at the time.
 
 ## Development
 
@@ -401,6 +416,18 @@ running. The VM keeps its `.env` and `data/` (the videos and `jobs.json`,
 so the pile survives). `proxy/` is left out of the archive
 (`.gitattributes`), so a deploy can't overwrite the VM's Caddyfile. Pass
 `-VmHost`, `-Site`, `-Branch`, `-KeyFile` or `-User` to deploy elsewhere.
+
+Once `/health` is ok, the script tags the deployed commit: an annotated tag
+`deploy/<yyyy-MM-dd-HHmm>` (local time) for the history, and `deployed`,
+which moves to it, for what production runs now:
+
+```powershell
+git log -1 deployed          # the commit production runs
+git tag -l "deploy/*"        # every deploy
+git log deployed..master     # committed but not deployed yet
+```
+
+The tags are local to the PC that deploys.
 
 On the VM, `docker compose logs -f api` shows the app's logs.
 

@@ -1,7 +1,7 @@
 # Cookie Consent — Design
 
 Date: 2026-09-17
-Status: approved design, pre-implementation
+Status: approved design, implemented
 Builds on: `2026-09-16-mobile-web-page-design.md` (the "web spec"),
 `2026-09-16-reels-board-ui-design.md` (the "board spec") and
 `2026-09-17-invite-and-share-links-design.md` (the "links spec")

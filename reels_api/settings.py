@@ -17,8 +17,8 @@ class Settings(BaseSettings):
     max_favorites: int = Field(200, ge=1)  # starred reels, kept past retention until un-starred
     workers: int = 2
     max_queue: int = 20
-    job_timeout_seconds: int = 180
-    max_duration_seconds: int = Field(180, ge=1)  # longer videos fail with too_long
+    job_timeout_seconds: int = 900  # download plus conversion; a 10-minute video that needs transcoding takes a while
+    max_duration_seconds: int = Field(600, ge=1)  # longer videos fail with too_long
     cookies_file: Path | None = None
     public_base_url: str | None = None
     web_passcode: str | None = None

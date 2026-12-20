@@ -1,7 +1,7 @@
 # Side Rail for the Phone Player's Buttons — Design
 
 Date: 2026-09-30
-Status: approved design, pre-implementation
+Status: approved design, implemented
 Builds on: `2026-09-28-player-fullscreen-speed-design.md` (the "fullscreen
 spec", whose section 4.1 put the speed and fullscreen buttons in the
 phone's controls row) and `2026-09-16-reels-board-ui-design.md` (the

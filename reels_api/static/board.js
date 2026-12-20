@@ -16,8 +16,9 @@ function byNewestStar(a, b) {
 }
 
 // The grid of reels, the pile count, the empty states, the optimistic tiles (spec 6.1-6.4)
-// and the pile and favorites tabs (favorites spec 6).
-export function createBoard({ grid, empty, emptyFavorites, emptySearch, count, tabs, favoritesCount, onOpen }) {
+// and the tabs: pile, favorites (favorites spec 6) and failed, which shows no reels and is
+// drawn by failures.js through onTab (failure log spec 5).
+export function createBoard({ grid, empty, emptyFavorites, emptySearch, count, tabs, favoritesCount, onOpen, onTab = () => {} }) {
   let reels = []; // every reel from the server, newest first
   let tab = "pile";
   let match = null; // the search: null, or reel => true for the reels to show (search spec 5.2)
@@ -26,6 +27,7 @@ export function createBoard({ grid, empty, emptyFavorites, emptySearch, count, t
 
   // The open tab's reels, then only the ones the search matches.
   function shown(now = Date.now()) {
+    if (tab === "failed") return [];
     const list = tab === "pile"
       ? reels.filter((reel) => inPile(reel, now))
       : reels.filter((reel) => reel.favorite).sort(byNewestStar);
@@ -126,20 +128,23 @@ export function createBoard({ grid, empty, emptyFavorites, emptySearch, count, t
     count.textContent = String(pileTotal);
     favoritesCount.textContent = favoriteTotal ? String(favoriteTotal) : "";
     for (const [name, button] of Object.entries(tabs)) button.setAttribute("aria-selected", String(name === tab));
+    const onFailed = tab === "failed";
     const total = onPile ? pileTotal : favoriteTotal;
     // The tab has reels but the search matches none of them (search spec 3.4).
-    const noMatches = match !== null && total !== 0 && list.length === 0;
-    grid.hidden = total === 0 || noMatches;
+    const noMatches = !onFailed && match !== null && total !== 0 && list.length === 0;
+    grid.hidden = onFailed || total === 0 || noMatches;
     emptySearch.hidden = !noMatches;
     empty.hidden = !onPile || total !== 0;
-    emptyFavorites.hidden = onPile || total !== 0;
+    emptyFavorites.hidden = onPile || onFailed || total !== 0;
     document.body.classList.toggle("is-empty", onPile && total === 0);
+    document.body.classList.toggle("on-failed", onFailed);
   }
 
   function setTab(name) {
     if (name === tab) return;
     tab = name;
     render();
+    onTab(name);
     window.scrollTo(0, 0);
   }
 

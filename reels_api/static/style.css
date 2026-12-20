@@ -267,6 +267,54 @@ body.is-empty .board {
   color: var(--ink-50);
 }
 .chip[aria-pressed="true"] { border-color: var(--ink); color: var(--ink); }
+/* ---- failed tab (failure log spec 5) ---- */
+
+/* Search is for reels; the failed tab has none. */
+body.on-failed .search-toggle, body.on-failed .search { display: none; }
+.failures { max-width: 760px; margin: 0 auto; padding: 4px 2px 0; }
+.failures-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding-bottom: 12px; }
+.failures-intro { font: 400 13px/1.4 var(--font); color: var(--ink-50); }
+.failures-copy {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--hairline);
+  font: 600 12px var(--font);
+  color: var(--ink-70);
+}
+.failures-copy .icon { width: 13px; height: 13px; }
+.failures-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.failure {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+}
+.failure-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-width: 0; }
+.failure-meta { font: 500 12px var(--font); color: var(--ink-50); }
+.failure-code { flex: none; font: 500 11px var(--mono); color: var(--danger-text); }
+.failure-message { font: 500 14px/1.4 var(--font); color: var(--ink); }
+.failure-url { font: 400 12px/1.4 var(--mono); color: var(--ink-70); overflow-wrap: anywhere; }
+a.failure-url { text-decoration: underline; text-decoration-color: var(--hairline-strong); text-underline-offset: 2px; }
+.failure-detail summary { cursor: pointer; font: 600 12px var(--font); color: var(--ink-50); }
+.failure-detail pre {
+  margin: 6px 0 0;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--bg);
+  font: 400 11.5px/1.45 var(--mono);
+  color: var(--ink-70);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.empty-failures,
 .empty-favorites, .empty-search {
   display: flex;
   flex-direction: column;

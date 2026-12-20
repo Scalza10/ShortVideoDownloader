@@ -1,7 +1,7 @@
 # Reels Download API — Design
 
 Date: 2026-09-16
-Status: approved design, pre-implementation
+Status: approved design, implemented
 
 ## 1. Purpose
 

@@ -8,7 +8,8 @@ from collections import Counter
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from reels_api import jobs_file
+from reels_api import failure_log, jobs_file
+from reels_api.downloader import ytdlp_version
 from reels_api.models import ErrorCode, Job, JobError, JobStatus, Source, utcnow
 from reels_api.pipeline import Pipeline
 from reels_api.settings import Settings
@@ -85,6 +86,7 @@ class JobManager:
         self.queue: asyncio.Queue[Job] = asyncio.Queue(maxsize=settings.max_queue)
         self._tasks: list[asyncio.Task] = []
         self._save_lock = asyncio.Lock()  # one save at a time, so the last write holds the newest state
+        self._failure_lock = asyncio.Lock()  # one failure-log write at a time, so none is lost
 
     async def start(self) -> None:
         # The saved pile comes back first, so its files aren't taken for strays (favorites spec 2).
@@ -107,6 +109,15 @@ class JobManager:
     @property
     def jobs_path(self) -> Path:
         return self.settings.storage_dir / jobs_file.FILE_NAME
+
+    @property
+    def failures_path(self) -> Path:
+        return self.settings.storage_dir / failure_log.FILE_NAME
+
+    async def failures(self, limit: int) -> list[dict]:
+        """The newest failure records first (GET /failures)."""
+        async with self._failure_lock:
+            return await asyncio.to_thread(failure_log.read, self.failures_path, limit)
 
     async def _restore(self) -> None:
         """Add the saved reels to the store. Jobs already there (dev-board seeds) win; a reel whose video is gone is dropped."""
@@ -187,12 +198,13 @@ class JobManager:
             job.held = result.nsfw  # until its uploader says yes (NSFW ask spec 3)
             job.status = JobStatus.DONE
         except asyncio.TimeoutError:
-            self._fail(job, ErrorCode.TIMEOUT)
+            # Read before _fail overwrites it: was it stuck downloading or processing?
+            self._fail(job, ErrorCode.TIMEOUT, detail=f"no result after {budget}s, last status {job.status.value}")
         except JobError as exc:
-            self._fail(job, exc.code, exc.message)
-        except Exception:
+            self._fail(job, exc.code, exc.message, exc.detail)
+        except Exception as exc:
             log.exception("job %s failed unexpectedly", job.id)
-            self._fail(job, ErrorCode.PROCESSING_FAILED)
+            self._fail(job, ErrorCode.PROCESSING_FAILED, detail=f"{type(exc).__name__}: {exc}")
         finally:
             if job.finished_at is None:
                 job.finished_at = utcnow()
@@ -201,12 +213,25 @@ class JobManager:
         if job.status == JobStatus.DONE:
             await self.enforce_video_cap()
             await self.save()
+        elif job.status == JobStatus.FAILED:
+            await self._log_failure(job)
 
-    def _fail(self, job: Job, code: ErrorCode, message: str | None = None) -> None:
+    def _fail(self, job: Job, code: ErrorCode, message: str | None = None, detail: str | None = None) -> None:
         job.finished_at = utcnow()  # first, so late set_status calls are ignored
         job.status = JobStatus.FAILED
         job.error = code
         job.message = message or JobError(code).message
+        job.error_detail = detail
+
+    async def _log_failure(self, job: Job) -> None:
+        """Append the failure to failures.jsonl. A failed write is logged: the job's outcome stands."""
+        record = failure_log.entry(job, ytdlp_version(), cookies=self.settings.cookies_file is not None)
+        log.info("job %s failed: %s %s", job.id, record["error"], record["detail"] or record["message"])
+        async with self._failure_lock:
+            try:
+                await asyncio.to_thread(failure_log.append, self.failures_path, record)
+            except OSError:
+                log.exception("could not write %s", self.failures_path)
 
     async def enforce_video_cap(self) -> None:
         """Keep at most max_videos finished videos that aren't favorites; delete the oldest first."""

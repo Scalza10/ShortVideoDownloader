@@ -20,7 +20,8 @@ wait 3 seconds, then fail if the URL contains "private", "login", "blocked",
 "novideo", "slow" or "long", and otherwise succeed with a copy of a seed clip. An
 x.com link containing "multi" is a post with 3 videos, so it adds 3 reels;
 with "partial" too, only the second of them fails. A link containing "nsfw"
-gives an NSFW reel, and seed 3 is one. The clips come in four shapes (9:16,
+gives an NSFW reel, and seed 3 is one. Failed pastes, with a made-up yt-dlp
+error, show on the failed tab and in GET /failures. The clips come in four shapes (9:16,
 16:9, 3:4 and 1:1): the tall ones fill the phone player and their tiles, and the
 others show whole.
 
@@ -183,11 +184,12 @@ class DevPipeline:
         set_status(JobStatus.DOWNLOADING)
         time.sleep(self.delay)
         set_status(JobStatus.PROCESSING)
+        # A made-up yt-dlp error, so the failed tab and /failures have a detail to show.
         for word, code in FAILURE_WORDS.items():
             if word in job.url:
-                raise JobError(code)
+                raise JobError(code, detail=f"ERROR: [fake] {job.url}: pretend yt-dlp said {word!r}")
         if PARTIAL_WORD in job.url and job.item == 2:
-            raise JobError(ErrorCode.PLATFORM_BLOCKED)
+            raise JobError(ErrorCode.PLATFORM_BLOCKED, detail="ERROR: [fake] video 2: pretend HTTP Error 403: Forbidden")
         with self._lock:
             clip = next(self._clips)
         return store_clip(self.settings, clip, job, f"pasted from {job.url}", nsfw=NSFW_WORD in job.url)

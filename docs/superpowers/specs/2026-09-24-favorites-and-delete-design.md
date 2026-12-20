@@ -1,7 +1,7 @@
 # Favorites, Delete and a Pile That Survives Restarts — Design
 
 Date: 2026-09-24
-Status: approved design, pre-implementation
+Status: approved design, implemented
 Builds on: `2026-09-16-reels-download-api-design.md` (the "API spec"),
 `2026-09-16-reels-board-ui-design.md` (the "board spec") and
 `2026-09-17-invite-and-share-links-design.md` (the "links spec")
