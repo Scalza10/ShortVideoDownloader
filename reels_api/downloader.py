@@ -218,7 +218,16 @@ def count_videos(url: str, cookies_file: Path | None = None) -> int:
     if not info or info.get("_type") != "playlist":
         return 1
     entries = [e for e in info.get("entries") or [] if e]
+    # A card yt-dlp can't play (a link preview, say) can come last as an entry with no formats.
+    # Only trailing ones are dropped: item n must stay yt-dlp's playlist_items n.
+    while entries and _has_no_video(entries[-1]):
+        entries.pop()
     return max(1, min(len(entries), MAX_VIDEOS_PER_POST))
+
+
+def _has_no_video(entry: dict) -> bool:
+    """An entry yt-dlp lists with an empty formats list and nothing to follow: downloading it fails."""
+    return "formats" in entry and not entry["formats"] and not entry.get("url")
 
 
 def download(
@@ -239,6 +248,7 @@ def download(
     if max_duration is not None:
         opts["match_filter"] = _length_filter(max_duration)
     source = _source(url)
+    shared = url
     url = _resolve_share_link(url, opts)
 
     try:
@@ -246,7 +256,8 @@ def download(
             info = ydl.extract_info(url, download=True)
     except DownloadError as exc:
         log.info("yt-dlp failed for %s: %s", url, exc)
-        raise JobError(map_ytdlp_error(str(exc)), detail=str(exc)) from exc
+        detail = str(exc) if url == shared else f"{exc} (share link {shared} led to {url})"
+        raise JobError(map_ytdlp_error(str(exc)), detail=detail) from exc
 
     if info is None:
         raise JobError(ErrorCode.PLATFORM_BLOCKED, detail="yt-dlp returned no info")
@@ -257,7 +268,7 @@ def download(
     # The length filter skipped it, so there is no file to find.
     duration = _to_float(info.get("duration"))
     if max_duration is not None and duration is not None and duration > max_duration:
-        raise too_long(max_duration)
+        raise too_long(max_duration, duration)
 
     path = _find_output(dest_dir)
     if path is None:

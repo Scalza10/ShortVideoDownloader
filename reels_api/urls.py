@@ -66,7 +66,9 @@ def normalize_url(url: str) -> str:
       matches a lowercase host, and dropping the query (?s=46&t=… share tracking) lets the
       same tweet resolve to the same jobs;
     - a YouTube Short becomes https://www.youtube.com/shorts/<id> (drops ?si=);
-    - a Reddit link loses its query (?utm_source=share…). Facebook keeps it: watch/?v= needs it.
+    - a Reddit link loses its query (?utm_source=share…). Facebook keeps it: watch/?v= needs it;
+    - an Instagram link becomes https://www.instagram.com/<path>: the app puts a different
+      tracking query (?igsh=…) on every share of the same reel, so a re-paste queued it again.
     """
     try:
         parsed = urlparse(url)
@@ -82,6 +84,8 @@ def normalize_url(url: str) -> str:
         return f"https://www.youtube.com/shorts/{short.group(1)}"
     if source == Source.REDDIT:
         return f"https://{host}{parsed.path}"
+    if source == Source.INSTAGRAM:
+        return f"https://www.instagram.com{parsed.path}"
     return url
 
 

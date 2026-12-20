@@ -228,6 +228,26 @@ def test_count_videos_counts_playlist_entries(fake_ydl):
     assert fake_ydl.last_opts["allowed_extractors"] == downloader.X_EXTRACTORS
 
 
+def test_count_videos_skips_trailing_entries_without_a_video(fake_ydl):
+    # A real tweet: its video, then an entry for the tweet itself with "formats": [] (a card).
+    video = {"id": "1963261557481091072", "formats": [{"url": "https://video.twimg.com/a.mp4"}]}
+    no_video = {"id": "1963266684724142581", "formats": [], "duration": None}
+    fake_ydl.info = {"_type": "playlist", "entries": [video, no_video]}
+    assert downloader.count_videos(X_URL) == 1
+
+
+def test_count_videos_keeps_entries_without_a_video_before_a_real_one(fake_ydl):
+    # item n is yt-dlp's playlist_items n, so dropping a middle entry would shift the rest.
+    video = {"id": "v", "formats": [{"url": "u"}]}
+    fake_ydl.info = {"_type": "playlist", "entries": [video, {"id": "x", "formats": []}, video]}
+    assert downloader.count_videos(X_URL) == 3
+
+
+def test_count_videos_keeps_url_entries(fake_ydl):
+    fake_ydl.info = {"_type": "playlist", "entries": [{"id": "a"}, {"_type": "url", "url": "https://x.com/i/status/2"}]}
+    assert downloader.count_videos(X_URL) == 2
+
+
 def test_count_videos_gives_up_on_a_slow_socket_before_the_count_cap(fake_ydl):
     # jobs.COUNT_TIMEOUT_SECONDS stops waiting at 20 s, but the thread runs on until yt-dlp gives up.
     fake_ydl.info = {"id": "a"}
@@ -333,6 +353,25 @@ def test_share_links_download_where_they_lead(tmp_path, fake_ydl, monkeypatch, s
     assert fake_ydl.last_call["url"] == final
 
 
+def test_a_share_link_that_fails_names_where_it_led(tmp_path, fake_ydl, monkeypatch):
+    final = "https://www.facebook.com/watch/?v=1234567890"
+    monkeypatch.setattr(downloader, "_follow_redirects", lambda url, opts: final)
+    fake_ydl.raise_message = "ERROR: [facebook] 1234567890: Cannot parse data"
+    with pytest.raises(JobError) as exc:
+        downloader.download("https://www.facebook.com/share/v/1AbCdEfGh/", tmp_path)
+    assert exc.value.detail == (
+        "ERROR: [facebook] 1234567890: Cannot parse data"
+        f" (share link https://www.facebook.com/share/v/1AbCdEfGh/ led to {final})"
+    )
+
+
+def test_a_full_link_that_fails_keeps_yt_dlps_text(tmp_path, fake_ydl):
+    fake_ydl.raise_message = "ERROR: [facebook] 1234567890: Cannot parse data"
+    with pytest.raises(JobError) as exc:
+        downloader.download(FACEBOOK_URL, tmp_path)
+    assert exc.value.detail == "ERROR: [facebook] 1234567890: Cannot parse data"
+
+
 @pytest.mark.parametrize(
     "final,code",
     [
@@ -423,6 +462,7 @@ def test_a_video_over_the_limit_is_too_long(tmp_path, fake_ydl):
         downloader.download(SHORT_URL, tmp_path, max_duration=180)
     assert exc.value.code == ErrorCode.TOO_LONG
     assert exc.value.message == "Videos longer than 3 minutes aren't supported."
+    assert exc.value.detail == "the video is 600 seconds long"  # for the failure log
 
 
 def test_a_long_video_skipped_by_the_filter_is_too_long_not_blocked(tmp_path, monkeypatch):

@@ -49,6 +49,11 @@ def test_too_long_names_the_limit(seconds, limit):
     err = too_long(seconds)
     assert err.code == ErrorCode.TOO_LONG
     assert err.message == f"Videos longer than {limit} aren't supported."
+    assert err.detail is None
+
+
+def test_too_long_puts_the_videos_length_in_the_detail():
+    assert too_long(600, 754.5).detail == "the video is 754.5 seconds long"
 
 
 def test_job_error_custom_message():

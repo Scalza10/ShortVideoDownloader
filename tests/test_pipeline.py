@@ -311,6 +311,7 @@ def test_pipeline_checks_the_probed_length_too(tmp_path, duration, too_long):
     with pytest.raises(JobError) as exc:
         p.run(make_job(), lambda s: None)
     assert exc.value.code == ErrorCode.TOO_LONG
+    assert exc.value.detail.startswith("the video is ")
     assert [c[0] for c in calls] == ["download", "probe"]
     assert not (settings.storage_dir / "job1.mp4").exists()
     assert not (settings.temp_dir / "job1").exists()

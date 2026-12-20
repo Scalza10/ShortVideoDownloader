@@ -5,17 +5,72 @@ suffix is not in jobs.STORED_SUFFIXES and the orphan cleanup leaves it alone.
 """
 from __future__ import annotations
 
+import functools
 import json
 from pathlib import Path
 
 from reels_api import jobs_file
-from reels_api.models import ERROR_MESSAGES, ErrorCode, Job
+from reels_api.models import ERROR_MESSAGES, ErrorCode, Job, Source
 
 FILE_NAME = "failures.jsonl"
 MAX_ENTRIES = 500
 
+# Whose cookies count for which source, by the cookie's domain (it or a subdomain).
+SITE_DOMAINS: dict[Source, tuple[str, ...]] = {
+    Source.INSTAGRAM: ("instagram.com",),
+    Source.TIKTOK: ("tiktok.com",),
+    Source.X: ("x.com", "twitter.com"),
+    Source.YOUTUBE: ("youtube.com", "google.com"),
+    Source.REDDIT: ("reddit.com",),
+    Source.FACEBOOK: ("facebook.com",),
+}
 
-def entry(job: Job, ytdlp_version: str, cookies: bool) -> dict:
+# git archive (deploy.ps1) writes the commit into this file through .gitattributes' export-subst;
+# a checkout still holds the placeholder, so a dev run reports no commit.
+_COMMIT_FILE = Path(__file__).with_name("COMMIT")
+
+
+@functools.cache
+def app_commit() -> str | None:
+    """The git commit this build was archived from, or None outside a deploy."""
+    try:
+        text = _COMMIT_FILE.read_text(encoding="utf-8").strip()
+    except OSError:
+        return None
+    return None if not text or text.startswith("$Format") else text
+
+
+def has_site_cookies(cookies_file: Path | None, source: Source) -> bool | None:
+    """Whether the Netscape cookies file has any cookie for source's site; None without a file.
+
+    Blocking (reads the file): call from a thread. An unreadable file has none.
+    """
+    if cookies_file is None:
+        return None
+    try:
+        text = cookies_file.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    domains = SITE_DOMAINS.get(source, ())
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith("#HttpOnly_"):
+            line = line[len("#HttpOnly_"):]
+        elif not line or line.startswith("#"):
+            continue
+        host = line.split("\t", 1)[0].lstrip(".").lower()
+        if any(host == d or host.endswith("." + d) for d in domains):
+            return True
+    return False
+
+
+def entry(
+    job: Job,
+    ytdlp_version: str,
+    cookies: bool,
+    site_cookies: bool | None = None,
+    commit: str | None = None,
+) -> dict:
     """One failed job's record."""
     seconds = None
     if job.finished_at is not None:
@@ -26,6 +81,7 @@ def entry(job: Job, ytdlp_version: str, cookies: bool) -> dict:
         "id": job.id,
         "url": job.url,
         "item": job.item,
+        "items": job.items,
         "source": job.source.value,
         "error": code.value,
         "message": job.message or ERROR_MESSAGES[code],
@@ -33,6 +89,8 @@ def entry(job: Job, ytdlp_version: str, cookies: bool) -> dict:
         "seconds": seconds,
         "ytdlp_version": ytdlp_version,
         "cookies": cookies,
+        "site_cookies": site_cookies,
+        "commit": commit,
     }
 
 

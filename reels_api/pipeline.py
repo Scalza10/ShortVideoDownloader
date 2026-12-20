@@ -60,7 +60,7 @@ class Pipeline:
             probed = self.prober(downloaded.path)
             # Some extractors report no duration, so the download couldn't check it (more sources spec 5).
             if probed.duration_seconds is not None and probed.duration_seconds > max_duration + DURATION_GRACE_SECONDS:
-                raise too_long(max_duration)
+                raise too_long(max_duration, probed.duration_seconds)
             remaining = max(1.0, deadline - time.monotonic())
             self.converter(downloaded.path, dst, media.needs_transcode(probed), remaining)
 

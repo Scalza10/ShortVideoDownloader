@@ -17,7 +17,8 @@ function buildRow(record, now) {
   row.className = "failure";
 
   const meta = [formatAge(record.at, now), record.source];
-  if (record.item > 1) meta.push(`video ${record.item}`);
+  if (record.items > 1) meta.push(`video ${record.item} of ${record.items}`);
+  else if (record.item > 1) meta.push(`video ${record.item}`); // logged before items was
   const head = document.createElement("div");
   head.className = "failure-head";
   head.append(text("span", "failure-meta", meta.filter(Boolean).join(" · ")), text("code", "failure-code", record.error));

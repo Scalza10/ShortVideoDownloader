@@ -71,15 +71,19 @@ class JobError(Exception):
         super().__init__(self.message)
 
 
-def too_long(max_seconds: float) -> JobError:
-    """too_long, naming the limit: "Videos longer than 3 minutes aren't supported." (more sources spec 5)."""
+def too_long(max_seconds: float, actual_seconds: float | None = None) -> JobError:
+    """too_long, naming the limit: "Videos longer than 3 minutes aren't supported." (more sources spec 5).
+
+    The video's own length, when known, goes in the detail, so the failure log says how far over it was.
+    """
     seconds = int(max_seconds)
     if seconds % 60 == 0:
         minutes = seconds // 60
         limit = f"{minutes} minute" if minutes == 1 else f"{minutes} minutes"
     else:
         limit = f"{seconds} seconds"
-    return JobError(ErrorCode.TOO_LONG, f"Videos longer than {limit} aren't supported.")
+    detail = None if actual_seconds is None else f"the video is {actual_seconds:g} seconds long"
+    return JobError(ErrorCode.TOO_LONG, f"Videos longer than {limit} aren't supported.", detail=detail)
 
 
 @dataclass
@@ -134,6 +138,7 @@ class Job:
     error_detail: str | None = None  # why it failed, for the failure log only (failure log spec 2)
     share_key: str = field(default_factory=new_share_key)
     item: int = 1  # which of the post's videos, 1-based (yt-dlp's playlist_items)
+    items: int = 1  # how many videos the post was counted as having; for the failure log, never saved
     favorite: bool = False  # starred: kept past expires_at until un-starred (favorites spec 3)
     starred_at: datetime | None = None
     held: bool = False  # an NSFW reel kept off the pile until its uploader says yes (NSFW ask spec 3)
